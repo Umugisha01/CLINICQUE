@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "user": {
+      "title": "User",
+      "description": "User profile and role information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "staff", "patient"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "doctor": {
+      "title": "Doctor",
+      "description": "Healthcare professional information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "specialization": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "availableHours": { "type": "string" }
+      },
+      "required": ["name", "specialization"]
+    },
+    "appointment": {
+      "title": "Appointment",
+      "description": "Scheduled clinic visit",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "type": { "type": "string", "enum": ["Consultation", "Follow-up", "Emergency", "Routine Checkup"] },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled", "rejected"] },
+        "reason": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "aiTriage": { "type": "string" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "emergency"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "date", "time", "status"]
+    },
+    "queueEntry": {
+      "title": "Queue Entry",
+      "description": "Real-time queue status for today",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "status": { "type": "string", "enum": ["waiting", "in-consultation", "done"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "emergency"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "estimatedWaitTime": { "type": "number" }
+      },
+      "required": ["patientId", "status", "joinedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "user",
+      "description": "User roles and profiles"
+    },
+    "/patients/{patientId}": {
+      "schema": "patient",
+      "description": "Patient medical records"
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "appointment",
+      "description": "Clinic appointments"
+    },
+    "/doctors/{doctorId}": {
+      "schema": "doctor",
+      "description": "Clinic doctors"
+    },
+    "/queue/{queueId}": {
+      "schema": "queueEntry",
+      "description": "Daily clinic queue"
+    }
+  }
+}

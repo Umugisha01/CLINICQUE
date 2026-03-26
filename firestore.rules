@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users -> uid, email, role (admin, staff, patient)
+    // Collection: doctors -> name, specialization, email, phone
+    // Collection: patients -> uid, fullName, medicalHistory (PII)
+    // Collection: appointments -> patientId, doctorId, status, priority
+    // Collection: queue -> patientId, status, joinedAt
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (getUserData().role == 'admin' ||
+         (request.auth.token.email == "umugishaone@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isStaff() {
+      return isAuthenticated() && (getUserData().role == 'staff' || isAdmin());
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.role in ['admin', 'staff', 'patient'];
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['patientId', 'date', 'time', 'status']) &&
+             data.status in ['pending', 'confirmed', 'completed', 'cancelled', 'rejected'];
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'patient';
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
+    }
+
+    match /doctors/{doctorId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /patients/{patientId} {
+      // PII Protection: Only owner or staff can read medical history
+      allow read: if isStaff() || isOwner(patientId);
+      allow create, update: if isStaff() || (isOwner(patientId) && request.resource.data.uid == patientId);
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isStaff() || (isAuthenticated() && resource.data.patientId == request.auth.uid);
+      allow create: if isAuthenticated() && (isStaff() || request.resource.data.patientId == request.auth.uid) && isValidAppointment(request.resource.data);
+      allow update: if isStaff() || (isAuthenticated() && resource.data.patientId == request.auth.uid && isValidAppointment(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+    match /queue/{queueId} {
+      allow read: if isAuthenticated();
+      allow create: if isStaff() || (isAuthenticated() && request.resource.data.patientId == request.auth.uid);
+      allow update, delete: if isStaff();
+    }
+  }
+}
